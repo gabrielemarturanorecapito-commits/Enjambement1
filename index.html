@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Enjambement">
+<title>Enjambement</title>
+<style>
+:root{--bg:#f4efe6;--card:#fffdf8;--ink:#1d1a17;--dim:#a39a8e;--acc:#c8381f;--line:#e2d9ca;--fs:21px;
+--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--sans:-apple-system,system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#141210;--card:#1d1a17;--ink:#eee6da;--dim:#6f675d;--acc:#ff6a4d;--line:#332e28}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--serif);-webkit-text-size-adjust:100%}
+main{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 224px)}
+[hidden]{display:none!important}
+button,.btn{font:600 15px var(--sans);min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.35}
+.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.danger{color:var(--acc)}
+h1{font-size:clamp(42px,13vw,68px);font-style:italic;font-weight:400;letter-spacing:-.03em;line-height:.9;margin:28px 0 14px}
+h1 span{display:block;padding-left:1.3em;color:var(--acc)}
+.lead{font-size:18px;margin:0 0 26px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.book{display:flex;gap:8px;margin-top:12px}
+.book .open{flex:1;text-align:left;padding:12px 16px;font:19px var(--serif);min-width:0;overflow-wrap:anywhere}
+.book small{display:block;font:13px var(--sans);color:var(--dim);margin-top:4px}
+#status{font:14px var(--sans);color:var(--acc);min-height:20px;margin:10px 0}
+header{display:flex;gap:8px;justify-content:space-between;margin-bottom:14px}
+#sheet,#poem{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 18px}
+#sheet{font-size:var(--fs);line-height:1.75}
+.w{cursor:pointer;touch-action:manipulation}
+.out{color:var(--dim)}
+.cut{color:var(--acc);font:700 1em var(--serif);padding:6px 10px;cursor:pointer}
+#start{display:inline-block;padding:0 14px 0 4px;color:var(--dim);font-weight:700;cursor:pointer}
+#start.on{color:var(--acc)}
+#hint{font:14px var(--sans);color:var(--dim);text-align:center;margin:12px 0;min-height:20px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px calc(env(safe-area-inset-bottom) + 10px)}
+nav>div{max-width:616px;margin:0 auto;display:flex;gap:8px}
+nav>div+div{margin-top:8px}
+nav button{flex:1;padding:0 6px}
+#num{width:84px;text-align:center;font:600 17px var(--sans);border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+#total{align-self:center;font:13px var(--sans);color:var(--dim);white-space:nowrap}
+.stanza{position:relative;margin:0 0 30px;font-size:var(--fs);line-height:1.6}
+.stanza p{margin:0;padding-left:1.4em;text-indent:-1.4em}
+.meta{display:flex;justify-content:space-between;align-items:center;font:12px var(--sans);color:var(--dim)}
+.meta button{min-height:40px;font-size:13px}
+.row{display:flex;gap:8px;margin-top:14px}.row button{flex:1}
+</style>
+</head>
+<body>
+<main>
+<section id="home">
+  <h1>Enjam<span>bement</span></h1>
+  <p class="lead">Carica un libro in prosa. Vai a capo. Nient’altro.</p>
+  <label class="btn primary">Carica un PDF<input id="file" type="file" accept="application/pdf,.pdf"></label>
+  <div id="status" role="status"></div>
+  <div id="books"></div>
+</section>
+
+<section id="reader" hidden>
+  <header>
+    <button id="back">‹ Libri</button>
+    <div><button id="smaller" aria-label="Testo più piccolo">A−</button> <button id="bigger" aria-label="Testo più grande">A+</button></div>
+    <button id="toPoem" class="primary">Poesia</button>
+  </header>
+  <div id="sheet"></div>
+  <div id="hint"></div>
+  <nav>
+    <div><button id="random" class="primary">Casuale</button></div>
+    <div><button id="undo">Annulla</button><button id="clearPage" class="danger">Cancella pagina</button><button id="clearAll" class="danger">Cancella tutto</button></div>
+    <div><button id="prev" aria-label="Pagina precedente">‹</button><input id="num" type="number" inputmode="numeric" min="1" aria-label="Pagina"><span id="total"></span><button id="next" aria-label="Pagina successiva">›</button></div>
+  </nav>
+</section>
+
+<section id="export" hidden>
+  <header><button id="toReader">‹ Testo</button></header>
+  <div id="poem"></div>
+  <div class="row"><button id="copy">Copia</button><button id="save" class="primary">Esporta file</button></div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+let db,book=null;
+
+/* ---------- archivio ---------- */
+function openDB(){return new Promise((ok,ko)=>{const r=indexedDB.open('enjambement',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('books',{keyPath:'id'});
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
+function tx(mode,fn){return new Promise((ok,ko)=>{const t=db.transaction('books',mode),r=fn(t.objectStore('books'));
+  t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>ko(t.error)})}
+const persist=()=>tx('readwrite',s=>{s.put(book)}).catch(()=>{$('hint').textContent='Salvataggio non riuscito: spazio esaurito?'});
+const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+
+/* ---------- viste ---------- */
+function show(id){for(const s of ['home','reader','export'])$(s).hidden=s!==id;scrollTo(0,0)}
+
+async function home(){
+  book=null;pref('enj-open','');show('home');
+  const all=await tx('readonly',s=>s.getAll());
+  $('books').replaceChildren(...all.sort((a,b)=>b.id-a.id).map(b=>{
+    const row=document.createElement('div');row.className='book';
+    const o=document.createElement('button');o.className='open';o.textContent=b.name;
+    const sm=document.createElement('small');const n=stanzas(b).length;
+    sm.textContent=`${b.pages.length} pagine · ${n} ${n===1?'strofa':'strofe'}`;o.append(sm);
+    o.onclick=()=>openBook(b);
+    const d=document.createElement('button');d.className='danger';d.textContent='Elimina';
+    d.onclick=async()=>{if(confirm(`Eliminare «${b.name}» e la sua poesia?`)){await tx('readwrite',s=>{s.delete(b.id)});home()}};
+    row.append(o,d);return row}));
+}
+
+function openBook(b){book=b;pref('enj-open',b.id);$('status').textContent='';show('reader');render()}
+
+/* ---------- lettura ---------- */
+const cuts=()=>book.breaks[book.pos]||[];
+
+/* k = a capo prima della parola k (0 = inizio pagina) */
+function render(){
+  const words=book.pages[book.pos],c=cuts(),set=new Set(c),first=c[0],last=c[c.length-1];
+  const sheet=$('sheet');sheet.replaceChildren();
+  if(words.length){
+    const s=document.createElement('span');s.id='start';s.textContent='/';s.setAttribute('role','button');
+    s.setAttribute('aria-label','A capo a inizio pagina');s.className=set.has(0)?'on':'';s.onclick=()=>toggle(0);
+    sheet.append(s);
+  }else sheet.textContent='Pagina senza testo.';
+  words.forEach((w,i)=>{
+    const el=document.createElement('span');el.textContent=w;el.dataset.k=i+1;
+    el.className='w'+(c.length>1&&!(i>=first&&i<last)?' out':'');
+    sheet.append(el,' ');
+    if(set.has(i+1)){
+      const m=document.createElement('span');m.className='cut';m.textContent='/';m.dataset.k=i+1;
+      sheet.append(m,document.createElement('br'));
+    }
+  });
+  $('num').value=book.pos+1;$('num').max=book.pages.length;$('total').textContent='/ '+book.pages.length;
+  $('prev').disabled=book.pos===0;$('next').disabled=book.pos===book.pages.length-1;
+  $('undo').disabled=!book.history.length;$('clearPage').disabled=!c.length;
+  $('clearAll').disabled=!Object.keys(book.breaks).length;
+  $('hint').textContent=!words.length?'':c.length===0?'Tocca una parola per andare a capo dopo di lei.'
+    :c.length===1?'Serve un secondo a capo per avere un verso.':`${c.length-1} ${c.length===2?'verso':'versi'} in questa pagina`;
+}
+
+function remember(entry){book.history.push(entry);if(book.history.length>200)book.history.shift()}
+function setCuts(p,arr){if(arr.length)book.breaks[p]=arr;else delete book.breaks[p]}
+function toggle(k){
+  const c=cuts();remember({p:book.pos,prev:c.slice()});
+  setCuts(book.pos,c.includes(k)?c.filter(x=>x!==k):[...c,k].sort((a,b)=>a-b));
+  persist();render();
+}
+$('sheet').onclick=e=>{const k=e.target.dataset.k;if(k)toggle(+k)};
+$('undo').onclick=()=>{const h=book.history.pop();if(!h)return;
+  if(h.all)book.breaks=h.all;else{setCuts(h.p,h.prev);book.pos=h.p}persist();render()};
+$('clearPage').onclick=()=>{remember({p:book.pos,prev:cuts().slice()});setCuts(book.pos,[]);persist();render()};
+$('clearAll').onclick=()=>{if(!confirm('Cancellare tutti gli a capo di questo libro?'))return;
+  remember({all:book.breaks});book.breaks={};persist();render()};
+function go(p){book.pos=Math.max(0,Math.min(book.pages.length-1,p));persist();render();scrollTo(0,0)}
+$('random').onclick=()=>{
+  const all=book.pages.map((w,i)=>i).filter(i=>i!==book.pos&&book.pages[i].length);
+  if(all.length)go(all[Math.floor(Math.random()*all.length)]);
+};
+$('prev').onclick=()=>go(book.pos-1);
+$('next').onclick=()=>go(book.pos+1);
+$('num').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+$('num').onchange=e=>go((parseInt(e.target.value,10)||1)-1);
+$('back').onclick=home;
+
+let size=+pref('enj-size')||21;
+function setSize(n){size=Math.max(17,Math.min(31,n));document.documentElement.style.setProperty('--fs',size+'px');pref('enj-size',size)}
+$('smaller').onclick=()=>setSize(size-2);$('bigger').onclick=()=>setSize(size+2);setSize(size);
+
+/* ---------- poesia ---------- */
+function stanzas(b){
+  return Object.keys(b.breaks).map(Number).sort((a,z)=>a-z).filter(p=>b.breaks[p].length>1).map(p=>{
+    const c=b.breaks[p];return{page:p,verses:c.slice(1).map((end,i)=>b.pages[p].slice(c[i],end).join(' '))}});
+}
+const poemText=()=>stanzas(book).map(s=>s.verses.join('\n')).join('\n\n');
+
+function renderPoem(){
+  show('export');const st=stanzas(book);
+  $('copy').disabled=$('save').disabled=!st.length;$('copy').textContent='Copia';
+  if(!st.length){$('poem').textContent='Ancora nessun verso: servono due a capo nella stessa pagina.';return}
+  $('poem').replaceChildren(...st.map(s=>{
+    const d=document.createElement('div');d.className='stanza';
+    for(const v of s.verses){const p=document.createElement('p');p.textContent=v;d.append(p)}
+    const m=document.createElement('div');m.className='meta';m.textContent='pagina '+(s.page+1);
+    const x=document.createElement('button');x.className='danger';x.textContent='Cancella strofa';
+    x.onclick=()=>{remember({p:s.page,prev:book.breaks[s.page].slice()});setCuts(s.page,[]);persist();renderPoem()};
+    m.append(x);d.append(m);return d}));
+}
+$('toPoem').onclick=renderPoem;
+$('toReader').onclick=()=>{show('reader');render()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(poemText());$('copy').textContent='Copiata'}
+  catch(e){$('copy').textContent='Copia non riuscita'}};
+$('save').onclick=async()=>{
+  const name=(book.name.replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'poesia')+' - enjambement.txt';
+  const file=new File([poemText()],name,{type:'text/plain'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+
+/* ---------- PDF ---------- */
+function loadPdfJs(){
+  if(window.pdfjsLib)return Promise.resolve();
+  return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=PDFJS+'pdf.min.js';
+    s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';ok()};
+    s.onerror=()=>{s.remove();ko(new Error('rete'))};document.head.append(s)});
+}
+function toLines(items){
+  const lines=[];let cur=null;
+  for(const it of items){
+    if(!it.str)continue;
+    const x=it.transform[4],y=it.transform[5],h=it.height||Math.abs(it.transform[3])||10;
+    if(!cur||Math.abs(y-cur.y)>h*.5){cur={y,text:it.str,end:x+it.width};lines.push(cur)}
+    else{
+      if(x-cur.end>h*.15&&!/\s$/.test(cur.text)&&!/^\s/.test(it.str))cur.text+=' ';
+      cur.text+=it.str;cur.end=x+it.width;
+    }
+  }
+  return lines.map(l=>l.text.replace(/\s+/g,' ').trim()).filter(Boolean);
+}
+/* toglie numeri di pagina e testatine ripetute */
+function clean(pages){
+  const key=l=>l.replace(/\d+/g,'').trim().toLowerCase(),count={};
+  for(const p of pages)for(const k of new Set([p[0],p[p.length-1]].filter(Boolean).map(key)))count[k]=(count[k]||0)+1;
+  const min=Math.max(3,pages.length*.2);
+  const junk=l=>/^[\s\-–—]*(\d+|[ivxlc]+)[\s\-–—]*$/i.test(l)||(l.length<80&&key(l)&&count[key(l)]>=min);
+  return pages.map(p=>{
+    const q=p.slice();
+    if(q.length&&junk(q[0]))q.shift();
+    if(q.length&&junk(q[q.length-1]))q.pop();
+    let t='';
+    for(let l of q){
+      l=l.replace(/\u00ad$/,'-');
+      if(/\p{L}-$/u.test(t)&&/^\p{Ll}/u.test(l))t=t.slice(0,-1)+l;
+      else t+=(t?' ':'')+l;
+    }
+    return t.replace(/\u00ad/g,'').split(/\s+/).filter(Boolean);
+  });
+}
+$('file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const say=t=>$('status').textContent=t;
+  try{
+    say('Apro il PDF…');await loadPdfJs();
+    const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;
+    const raw=[];
+    for(let i=1;i<=pdf.numPages;i++){
+      const page=await pdf.getPage(i);
+      raw.push(toLines((await page.getTextContent()).items));page.cleanup();
+      if(i%10===0)say(`Leggo pagina ${i} di ${pdf.numPages}…`);
+    }
+    await pdf.destroy();
+    const pages=clean(raw),start=pages.findIndex(p=>p.length);
+    if(start<0){say('Questo PDF è una scansione: non contiene testo selezionabile.');return}
+    const b={id:Date.now(),name:f.name.replace(/\.pdf$/i,''),pages,breaks:{},history:[],pos:start};
+    await tx('readwrite',s=>{s.put(b)});
+    openBook(b);
+  }catch(err){
+    say(err.message==='rete'?'Serve la connessione per caricare un nuovo PDF.'
+      :err.name==='PasswordException'?'Il PDF è protetto da password.':'Non riesco a leggere o salvare questo PDF.');
+  }
+};
+
+/* ---------- avvio ---------- */
+(async()=>{
+  try{db=await openDB()}catch(e){$('status').textContent='Archivio non disponibile: esci dalla navigazione privata.';return}
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+  const id=+pref('enj-open');
+  const b=id?await tx('readonly',s=>s.get(id)):null;
+  b?openBook(b):home();
+})();
+</script>
+</body>
+</html>
